@@ -320,15 +320,16 @@ foreach ($pg in ($detailOut | Group-Object Person | Sort-Object Name)) {
     $output += [PSCustomObject]@{ Section='Detail'; Sprint='Combined'; Person=$pg.Name; Client='TOTAL'; Hours=$personTotal; PctOfPersonTotal='100%' }
     $output += $blankRow
 }
-# Add Susan Turchiano row — her time is spread equally across all clients in the report
-$susanClients = $summaryOut | Where-Object { $_.Client -ne 'TOTAL' } | Select-Object -ExpandProperty Client | Sort-Object
-$susanBase      = [Math]::Floor(100 / $susanClients.Count)
-$susanRemainder = 100 - ($susanBase * $susanClients.Count)
-for ($i = 0; $i -lt $susanClients.Count; $i++) {
-    $pct = if ($i -lt $susanRemainder) { $susanBase + 1 } else { $susanBase }
-    $output += [PSCustomObject]@{ Section='Detail'; Sprint='Combined'; Person='Susan Turchiano'; Client=$susanClients[$i]; Hours=0; PctOfPersonTotal="$pct%" }
+# Add manager row — time is spread equally across all clients in the report
+# Replace 'REPLACE_MANAGER_NAME' with the manager's display name from Step 1
+$mgrClients     = $summaryOut | Where-Object { $_.Client -ne 'TOTAL' } | Select-Object -ExpandProperty Client | Sort-Object
+$mgrBase        = [Math]::Floor(100 / $mgrClients.Count)
+$mgrRemainder   = 100 - ($mgrBase * $mgrClients.Count)
+for ($i = 0; $i -lt $mgrClients.Count; $i++) {
+    $pct = if ($i -lt $mgrRemainder) { $mgrBase + 1 } else { $mgrBase }
+    $output += [PSCustomObject]@{ Section='Detail'; Sprint='Combined'; Person=$managerName; Client=$mgrClients[$i]; Hours=0; PctOfPersonTotal="$pct%" }
 }
-$output += [PSCustomObject]@{ Section='Detail'; Sprint='Combined'; Person='Susan Turchiano'; Client='TOTAL'; Hours=0; PctOfPersonTotal='100%' }
+$output += [PSCustomObject]@{ Section='Detail'; Sprint='Combined'; Person=$managerName; Client='TOTAL'; Hours=0; PctOfPersonTotal='100%' }
 $output += $blankRow
 $output += $summaryOut
 

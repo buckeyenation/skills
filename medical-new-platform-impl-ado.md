@@ -1,6 +1,6 @@
 ---
 name: medical-new-platform-impl-ado
-description: Creates ADO Features, Stories, and Tasks for a new Machinify Platform implementation. Reads task data from a user-specified source file (Notion HTML export, Excel, CSV, etc.), auto-assigns stories to 6 fixed Features, shows proposed mapping for confirmation, then generates a PowerShell script to create all items in ADO.
+description: Creates ADO Features, Stories, and Tasks for a new platform implementation. Reads task data from a user-specified source file (Notion HTML export, Excel, CSV, etc.), auto-assigns stories to 6 fixed Features, shows proposed mapping for confirmation, then generates a PowerShell script to create all items in ADO.
 user-invocable: true
 allowed-tools:
   - Bash(python3 *)
@@ -10,7 +10,7 @@ allowed-tools:
 
 # /medical-new-platform-impl-ado — New Platform Implementation ADO Items
 
-Creates the 6 standard Features with their Stories in ADO for a new Machinify Platform client implementation. Reads story titles from a source file, auto-assigns to features, confirms with user, then generates a PowerShell script to run on Windows.
+Creates the 6 standard Features with their Stories in ADO for a new platform client implementation. Reads story titles from a source file, auto-assigns to features, confirms with user, then generates a PowerShell script to run on Windows.
 
 Arguments: `$ARGUMENTS`
 
@@ -81,7 +81,7 @@ def assign_feature(name):
         return 'Production'
     if (n.startswith('qa ') or n.startswith('qa/') or
         any(k in n for k in ['2nd category', 'full qa', 'data validation',
-                              'l-rps rawlings common', 'qa compares', 'qa decides',
+                              'qa compares', 'qa decides',
                               'qa/dev', 'qa review', 'qa spreadsheet', 'qa test'])):
         return 'QA Review'
     return 'Development'
@@ -247,9 +247,9 @@ print(f'Features: {len(features_data)}  Stories: {sum(len(f["stories"]) for f in
 ## Step 4: User Runs Script on Windows
 
 Tell the user:
-> The PowerShell script has been saved to `~/Downloads/ado_platform_impl.ps1`. Copy it to your Windows machine and run it with Tailscale on and Cisco VPN off:
+> The PowerShell script has been saved to `~/Downloads/ado_platform_impl.ps1`. Copy it to your Windows machine (ensure you are connected to your corporate network or VPN) and run:
 > ```powershell
-> powershell -ExecutionPolicy Bypass -File "C:\Users\st8\Desktop\ado_platform_impl.ps1"
+> powershell -ExecutionPolicy Bypass -File "C:\Users\%USERNAME%\Desktop\ado_platform_impl.ps1"
 > ```
 > Paste the output back here when done.
 
