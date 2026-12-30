@@ -14,15 +14,17 @@ type: reference
 
 ## Step 1: Collect Parameters from User
 
-Before running any code, ask the user for all five values in a single message:
+Before running any code, ask the user for all seven values in a single message:
 
-1. **Area path** — the ADO area path where all work items will be created (e.g., `Rawlings\Ground Breakers` or `Rawlings\Groundhog Day`)
-2. **Client name** — replaces `{Client}` in all work item titles (e.g., `AetnaRCE`)
-3. **Division** — replaces `{Division}` in Feature titles only (e.g., `Pharmacy`)
-4. **Set number** — replaces `Set #` in Story titles (e.g., `1`)
-5. **Feature selection** — tell the user you will show them the feature list first, then they can choose
+1. **ADO base URL** — e.g., `https://devops.yourorg.prod/TFS` or `https://dev.azure.com/yourorg`
+2. **Project name** — the ADO project name (e.g., `MyProject`)
+3. **Area path** — the ADO area path where all work items will be created (e.g., `YourOrg\YourTeam`)
+4. **Client name** — replaces `{Client}` in all work item titles (e.g., `AetnaRCE`)
+5. **Division** — replaces `{Division}` in Feature titles only (e.g., `Pharmacy`)
+6. **Set number** — replaces `Set #` in Story titles (e.g., `1`)
+7. **Template Excel file path** — full path to the RDP Implementation Template Excel file (e.g., `C:\Users\you\Documents\RDP - Implementation Template.xlsx`)
 
-Do not proceed until the user provides all of Area path, Client, Division, and Set number.
+Do not proceed until the user provides all values.
 
 ---
 
@@ -32,12 +34,12 @@ Use the parameters from Step 1. Run the following PowerShell to read the templat
 
 ```powershell
 # ── Parameters from user ──────────────────────────────────────────────
-$areaPath = 'REPLACE_WITH_AREA_PATH' # e.g. Rawlings\Ground Breakers
+$areaPath = 'REPLACE_WITH_AREA_PATH' # e.g. YourOrg\YourTeam
 $client   = 'REPLACE_WITH_CLIENT'    # e.g. AetnaRCE
 $division = 'REPLACE_WITH_DIVISION'  # e.g. Pharmacy
 $setNum   = 'REPLACE_WITH_SET'       # e.g. 1
 
-$xlPath = "C:\Users\st8\OneDrive - Machinify\Claude Skills\RDP - Implementation Template 041626.xlsx"
+$xlPath = 'REPLACE_WITH_TEMPLATE_PATH'   # full path to your RDP Implementation Template Excel file
 
 $excel = New-Object -ComObject Excel.Application
 $excel.Visible       = $false
@@ -118,8 +120,8 @@ $areaPath = 'REPLACE_WITH_AREA_PATH'
 $client   = 'REPLACE_WITH_CLIENT'
 $division = 'REPLACE_WITH_DIVISION'
 $setNum   = 'REPLACE_WITH_SET'
-$baseUrl  = 'https://devops.ado.rawlingslou.prod/TFS2012'
-$project  = 'Rawlings'
+$baseUrl  = 'REPLACE_WITH_ADO_BASE_URL'   # e.g. https://devops.yourorg.prod/TFS
+$project  = 'REPLACE_WITH_PROJECT_NAME'
 
 # ── Sanitize Unicode characters that cause ADO API failures ──────────
 function Sanitize-Text {
@@ -137,7 +139,7 @@ function Sanitize-Text {
 }
 
 # ── Re-read Excel ─────────────────────────────────────────────────────
-$xlPath = "C:\Users\st8\OneDrive - Machinify\Claude Skills\RDP - Implementation Template 041626.xlsx"
+$xlPath = 'REPLACE_WITH_TEMPLATE_PATH'   # full path to your RDP Implementation Template Excel file
 $excel  = New-Object -ComObject Excel.Application
 $excel.Visible = $false; $excel.DisplayAlerts = $false
 
@@ -267,8 +269,8 @@ Run this only if items were created before the Rx/pharmacy filter was in place, 
 # ── Set these to the Feature IDs printed at the end of Step 3 ────────
 $featureIds = @(947191, 947238, 947345, 947372, 947384, 947424, 947456, 947498)  # replace with actual IDs
 
-$baseUrl = 'https://devops.ado.rawlingslou.prod/TFS2012'
-$project = 'Rawlings'
+$baseUrl = 'REPLACE_WITH_ADO_BASE_URL'   # e.g. https://devops.yourorg.prod/TFS
+$project = 'REPLACE_WITH_PROJECT_NAME'
 
 # ── Collect all child stories and tasks under the specified features ──
 $allChildIds = [System.Collections.Generic.List[int]]::new()

@@ -1,47 +1,60 @@
 ---
 name: rdp-monthly-allocation
-description: Pulls hours per sprint broken down by client and person, then shows percentage per person per client. Queries Rawlings\Ground Breakers and Rawlings\Groundhog Day area paths. Sprints are 2 weeks. Exports to CSV on desktop.
+description: Pulls hours per sprint broken down by client and person, then shows percentage per person per client. Queries one or more ADO area paths. Sprints are 2 weeks. Exports to CSV on desktop.
 type: reference
-originSessionId: 0aff3b95-b552-4e7f-9e4e-2c76aaa9b556
 ---
 ## When This Skill Applies
 
 - User asks for sprint hours, time breakdown, or hours by client/person
 - User asks "show me hours this sprint", "how are hours distributed", or similar
-- Area paths: `Rawlings\Ground Breakers` and `Rawlings\Groundhog Day`
 
-## Step 1: Determine Sprint
+## Step 1: Collect Configuration
 
-Calculate the sprint iteration path. Sprints are 2-week cycles. The first sprint is `Rawlings\2026\2026-04-10`; each subsequent sprint starts 14 days later.
+Ask the user for:
+1. **ADO base URL** — e.g., `https://devops.yourorg.prod/TFS` or `https://dev.azure.com/yourorg`
+2. **Project name** — the ADO project name (e.g., `MyProject`)
+3. **Area paths** — one or more area paths to query (e.g., `YourOrg\TeamA` and `YourOrg\TeamB`)
+4. **Sprint anchor date** — the start date of your first sprint (e.g., `2026-01-05`)
+5. **Iteration path pattern** — how sprint iterations are named in ADO (e.g., `MyProject\2026\2026-01-05`)
+6. **Manager name** — name to include as a manager row in the output (e.g., `Your Name`)
+
+## Step 2: Determine Sprint
+
+Calculate the sprint iteration path. Sprints are 2-week cycles anchored to the date provided in Step 1.
 
 If the user specifies a sprint (e.g., "last sprint", "April 10", a date), use that. Otherwise default to the current sprint.
 
 ```powershell
-$anchor = [datetime]'2026-04-10'   # first sprint start — DO NOT change this anchor
+$baseUrl   = 'REPLACE_WITH_ADO_BASE_URL'
+$project   = 'REPLACE_WITH_PROJECT_NAME'
+$areaPaths = @('REPLACE_AREA_PATH_1', 'REPLACE_AREA_PATH_2')   # add or remove as needed
+$anchor    = [datetime]'REPLACE_SPRINT_ANCHOR_DATE'   # e.g. 2026-01-05
+$iterPatternPrefix = 'REPLACE_ITERATION_PREFIX'   # e.g. MyProject\2026
+
 $today  = Get-Date
 $sprintNum   = [Math]::Floor(($today - $anchor).Days / 14)
 $sprintStart = $anchor.AddDays($sprintNum * 14)
-$iterationPath = "Rawlings\$($sprintStart.Year)\$($sprintStart.ToString('yyyy-MM-dd'))"
+$iterationPath = "$iterPatternPrefix\$($sprintStart.ToString('yyyy-MM-dd'))"
 ```
 
 For "last sprint", use `$anchor.AddDays(($sprintNum - 1) * 14)`.  
 For a specific date the user provides, find the sprint that contains it: `$sprintNum = [Math]::Floor(([datetime]$userDate - $anchor).Days / 14)`.
 
-## Step 2: Query ADO via PowerShell REST API
+## Step 3: Query ADO via PowerShell REST API
 
-Use Windows integrated auth (`-UseDefaultCredentials`). Fetch all work items in both area paths for the sprint iteration that have hours recorded.
+Use Windows integrated auth (`-UseDefaultCredentials`). Fetch all work items in all configured area paths for the sprint iteration that have hours recorded.
 
 ```powershell
-$baseUrl = 'https://devops.ado.rawlingslou.prod/TFS2012'
-$project = 'Rawlings'
 $wiqlUrl = "$baseUrl/$project/_apis/wit/wiql?api-version=2.0"
+
+# Build the area path filter dynamically from $areaPaths
+$areaFilters = ($areaPaths | ForEach-Object { "[System.AreaPath] UNDER '$_'" }) -join "`n    OR "
 
 $wiql = @"
 SELECT [System.Id]
 FROM WorkItems
 WHERE (
-    [System.AreaPath] UNDER 'Rawlings\Ground Breakers'
-    OR [System.AreaPath] UNDER 'Rawlings\Groundhog Day'
+    $areaFilters
 )
 AND [System.IterationPath] = '$iterationPath'
 ORDER BY [System.AssignedTo]
@@ -55,7 +68,7 @@ $ids = $wiqlResult.workItems.id
 
 If `$ids` is empty, the sprint path may be wrong. Query without the IterationPath filter to list available iteration paths, find the correct one, then retry.
 
-Batch-fetch work items with the hours fields (up to 200 per request). Use the `?ids=` query param form — the `workItemsBatch` endpoint returns 404 on this ADO instance:
+Batch-fetch work items with the hours fields (up to 200 per request). Use the `?ids=` query param form — the `workItemsBatch` endpoint may not be supported on all ADO instances:
 
 ```powershell
 $fields   = 'System.Id,System.Title,System.AssignedTo,System.AreaPath,Microsoft.VSTS.Scheduling.CompletedWork,Microsoft.VSTS.Scheduling.OriginalEstimate,Microsoft.VSTS.Scheduling.RemainingWork'
@@ -67,7 +80,7 @@ for ($i = 0; $i -lt $ids.Count; $i += 200) {
 }
 ```
 
-## Step 3: Extract Client from Title
+## Step 4: Extract Client from Title
 
 Any hyphen (` - `, `- `, ` -`, `-`) stops client extraction — only text before the first hyphen of any kind is the client candidate. If the candidate is more than 4 words it's treated as a task description, not a client.
 
@@ -84,37 +97,21 @@ function Get-Client($title) {
 }
 ```
 
-Use a single `Resolve-Client` function that applies title-content matches first, then canonical merges, then internal remapping:
+Use a single `Resolve-Client` function that applies title-content matches first, then canonical merges, then internal remapping. **Customize the client name variants and internal prefixes below for your organization's work item naming conventions.**
 
 ```powershell
 function Resolve-Client($title) {
-    # Title-content matches — check before prefix extraction
-    if ($title -match 'Oscar Pareo')                       { return 'Oscar Pareo' }
-    if ($title -like 'BCBSARRx*')                          { return 'BCBSARRx' }
-    if ($title -match 'Update Child Code in Mining Cache') { return 'BCBSARRx' }
-    if ($title -like 'Performant Elevance*')               { return 'ElevanceMMMRx' }
-
     $client = Get-Client $title
 
-    if ($client -eq 'SolutionsGroup' -or $client -eq 'Review documentation') { return 'ElevanceMMMRx' }
+    # ── Merge title variants into canonical client names ──────────────
+    # Add entries here for any client names that appear with multiple spellings or prefixes.
+    # Example: if ($client -like 'AcmeHealth*') { $client = 'AcmeHealth' }
 
-    # Merge variants into canonical names
-    if ($client -like 'BCBS MN/Machinify*') { $client = 'BCBS MN/Machinify' }
-    if ($client -like 'ElevanceMMMRx*')     { $client = 'ElevanceMMMRx' }
-    if ($client -like 'Centene*')           { $client = 'Centene' }
-    if ($client -like 'Arkansas Blue*')     { $client = 'Arkansas Blue' }
-    if ($client -like 'CareFirstRx*')       { $client = 'CareFirstRx' }
-    if ($client -like 'BCBSARRx*')          { $client = 'BCBSARRx' }
-    if ($client -like 'ETL3 BCBSARRx*')     { $client = 'BCBSARRx' }
-
-    # Remap internal/non-client prefixes to 'Internal'
+    # ── Remap internal/non-client prefixes to 'Internal' ─────────────
+    # Add prefixes here that represent internal work, training, or non-client tasks.
     $internalPrefixes = @(
-        'Unplanned Work','Training','Grace','James','Audra','Jamie','Tricia',
-        'Claude','Anthropic','Canonical Mapping Testing','Test File','Data Study',
-        'chimera','Field missing','Load Premera','Load WellCare','Load ',
-        'LinkedIn','Linkedin','SP0410 Training','MAC Set Up','Mac Setup','QA1','TRGETLQA1',
-        'Prep for Data Study','Update Goals','SP0424 Training','DA LinkedIn',
-        'Industry knowledge','elt'
+        'Unplanned Work', 'Training', 'Claude', 'Anthropic'
+        # Add your team's internal task prefixes and team member first names here
     )
     foreach ($p in $internalPrefixes) {
         if ($client -like "$p*" -or $title -like "$p*") { return 'Internal' }
@@ -123,27 +120,13 @@ function Resolve-Client($title) {
 }
 ```
 
-**Known title patterns in this team:**
+**How client names are extracted from work item titles:**
 
-| Title prefix | Maps to client |
-|---|---|
-| `UnitedRx` | UnitedRx |
-| `BCBSMNRx` | BCBSMNRx |
-| `AetnaRCE` | AetnaRCE |
-| `MMOHRx` | MMOHRx |
-| `ElevanceMMMRx*` | ElevanceMMMRx (all variants merged) |
-| `BCBS MN/Machinify*` | BCBS MN/Machinify (all variants merged) |
-| `Centene*` | Centene (all variants merged) |
-| `RDP` | Use second segment as client (e.g. "RDP - AetnaRCE - ..." → **AetnaRCE**) |
-| `Arkansas Blue*` | Arkansas Blue (all variants merged) |
-| `CareFirstRx*` | CareFirstRx (all variants merged) |
-| title contains `Oscar Pareo` | Oscar Pareo (mid-title match) |
-| `Prep for Data Study*`, `Update Goals*` | Internal |
-| `LinkedIn*`, `Linkedin*`, `SP0410 Training`, `MAC Set Up`, `Mac Setup`, `QA1`, `TRGETLQA1*` | Internal |
-| `Unplanned Work`, `Training`, person first names, `Claude`, `Anthropic`, etc. | Internal |
-| No hyphen in title and >4 words | Internal/Other |
+- Everything before the first hyphen is treated as the client name (e.g., `AcmeHealth - Story title` → `AcmeHealth`)
+- Titles starting with `RDP - ` use the second segment (e.g., `RDP - AcmeHealth - ...` → `AcmeHealth`)
+- If the candidate is more than 4 words or has no hyphen, it maps to `Internal/Other`
 
-## Step 4: Calculate Hours
+## Step 5: Calculate Hours
 
 For each work item:
 - **Primary hours**: `Microsoft.VSTS.Scheduling.CompletedWork`
@@ -152,7 +135,7 @@ For each work item:
 
 Only include items where hours > 0 after applying the above logic.
 
-## Step 5: Group and Calculate Percentages
+## Step 6: Group and Calculate Percentages
 
 **Important:** PowerShell 5.1 does not support script blocks in `Measure-Object`. Always use explicit `foreach` loops to sum numeric values from arrays.
 
@@ -175,12 +158,12 @@ foreach ($pg in $byPerson) {
 }
 ```
 
-## Step 6: Display Results and Export CSV
+## Step 7: Display Results and Export CSV
 
 Print a clearly formatted table. Include sprint label and both area paths in the header.
 
 ```
-Sprint: 2026-04-10  (Ground Breakers + Groundhog Day)
+Sprint: 2026-01-05  (TeamA + TeamB)
 Hours shown: CompletedWork  (* = OriginalEstimate used as fallback)
 
 Person              | Client        | Hours  | % of Person Total
@@ -250,15 +233,17 @@ foreach ($pg in ($detailCsvRows | Group-Object Person | Sort-Object Name)) {
     $output += [PSCustomObject]@{ Section='Detail'; Sprint=$sprintStart.ToString('yyyy-MM-dd'); Person=$pg.Name; Client='TOTAL'; Hours=$personTotal; PctOfPersonTotal='100%' }
     $output += $blankRow
 }
-# Add Susan Turchiano row — her time is spread equally across all clients in the report
-$susanClients   = $summaryCsvRows | Where-Object { $_.Client -ne 'TOTAL' } | Select-Object -ExpandProperty Client | Sort-Object
-$susanBase      = [Math]::Floor(100 / $susanClients.Count)
-$susanRemainder = 100 - ($susanBase * $susanClients.Count)
-for ($i = 0; $i -lt $susanClients.Count; $i++) {
-    $pct = if ($i -lt $susanRemainder) { $susanBase + 1 } else { $susanBase }
-    $output += [PSCustomObject]@{ Section='Detail'; Sprint=$sprintStart.ToString('yyyy-MM-dd'); Person='Susan Turchiano'; Client=$susanClients[$i]; Hours=0; PctOfPersonTotal="$pct%" }
+# Add manager row — time is spread equally across all clients in the report
+# Replace 'REPLACE_MANAGER_NAME' with the manager's display name from Step 1
+$managerName    = 'REPLACE_MANAGER_NAME'
+$mgrClients     = $summaryCsvRows | Where-Object { $_.Client -ne 'TOTAL' } | Select-Object -ExpandProperty Client | Sort-Object
+$mgrBase        = [Math]::Floor(100 / $mgrClients.Count)
+$mgrRemainder   = 100 - ($mgrBase * $mgrClients.Count)
+for ($i = 0; $i -lt $mgrClients.Count; $i++) {
+    $pct = if ($i -lt $mgrRemainder) { $mgrBase + 1 } else { $mgrBase }
+    $output += [PSCustomObject]@{ Section='Detail'; Sprint=$sprintStart.ToString('yyyy-MM-dd'); Person=$managerName; Client=$mgrClients[$i]; Hours=0; PctOfPersonTotal="$pct%" }
 }
-$output += [PSCustomObject]@{ Section='Detail'; Sprint=$sprintStart.ToString('yyyy-MM-dd'); Person='Susan Turchiano'; Client='TOTAL'; Hours=0; PctOfPersonTotal='100%' }
+$output += [PSCustomObject]@{ Section='Detail'; Sprint=$sprintStart.ToString('yyyy-MM-dd'); Person=$managerName; Client='TOTAL'; Hours=0; PctOfPersonTotal='100%' }
 $output += $blankRow
 $output += $summaryCsvRows
 $output += [PSCustomObject]@{ Section='TeamSummary'; Sprint=$sprintStart.ToString('yyyy-MM-dd'); Person=''; Client='TOTAL'; Hours=$grandTotal; PctOfPersonTotal='100%' }
@@ -378,9 +363,9 @@ Write-Host "Exported: $xlsxPath"
 
 ## Error Handling
 
-**No items returned**: The iteration path doesn't exist. Query for available iterations:
+**No items returned**: The iteration path doesn't exist. Query for available iterations (replace `YourTeam` with your ADO team name):
 ```powershell
-$itersUrl = "$baseUrl/$project/Rawlings%20Team/_apis/work/teamsettings/iterations?api-version=3.0"
+$itersUrl = "$baseUrl/$project/YourTeam/_apis/work/teamsettings/iterations?api-version=3.0"
 Invoke-RestMethod -Uri $itersUrl -UseDefaultCredentials | Select-Object -ExpandProperty value | Select-Object name,path
 ```
 Find the correct path for the target sprint and retry.

@@ -10,21 +10,22 @@ type: reference
 - User mentions "test file review" stories
 - User wants to know how long test file review stories took
 
-## Step 0: Ask for the Feature ID
+## Step 0: Ask for the Feature ID and ADO Connection Info
 
-Before doing anything else, ask the user:
+Before doing anything else, ask the user for:
+1. **Feature ID** — the ADO Feature ID to analyze
+2. **ADO base URL** — e.g., `https://devops.yourorg.prod/TFS` or `https://dev.azure.com/yourorg`
+3. **Project name** — the ADO project name (e.g., `MyProject`)
 
-> "Which Feature ID would you like to run this for?"
-
-Wait for their response, then use that value as `$featureId` throughout.
+Wait for their response, then use those values as `$featureId`, `$baseUrl`, `$project` throughout.
 
 ## Step 1: Fetch Child Stories of the Feature
 
 Use the WIQL API to query for User Stories parented to the target feature with "test file review" in the title.
 
 ```powershell
-$baseUrl    = 'https://devops.ado.rawlingslou.prod/TFS2012'
-$project    = 'Rawlings'
+$baseUrl    = 'REPLACE_WITH_ADO_BASE_URL'   # e.g. https://devops.yourorg.prod/TFS
+$project    = 'REPLACE_WITH_PROJECT_NAME'
 $featureId  = <ID provided by user>
 $wiqlUrl    = "$baseUrl/$project/_apis/wit/wiql?api-version=2.0"
 

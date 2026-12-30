@@ -1,6 +1,6 @@
 ---
 name: feature-stories-csv
-description: Prompts for a Feature ID in Ground Breakers, fetches all child User Stories, and exports all fields to a CSV on the desktop named Feature_{ID}_Stories.csv.
+description: Prompts for a Feature ID, fetches all child User Stories, and exports all fields to a CSV on the desktop named Feature_{ID}_Stories.csv.
 type: reference
 ---
 
@@ -8,21 +8,23 @@ type: reference
 
 - User asks to pull stories from a feature, export feature stories, or list stories under a feature
 - User mentions a Feature ID and wants a CSV or list of its stories
-- Area path: `Rawlings\Ground Breakers`
 
-## Step 1: Ask for Feature ID
+## Step 1: Ask for Feature ID and ADO Connection Info
 
-Prompt: "What is the Feature ID?"
+Ask the user for:
+1. **Feature ID** — the ADO Feature ID to export
+2. **ADO base URL** — e.g., `https://devops.yourorg.prod/TFS` or `https://dev.azure.com/yourorg`
+3. **Project name** — the ADO project name (e.g., `MyProject`)
 
-Store as `$featureId`.
+Store as `$featureId`, `$baseUrl`, `$project`.
 
 ## Step 2: Fetch Child Story IDs
 
-Try WIQL first with `System.Parent` filter scoped to Ground Breakers.
+Try WIQL first with `System.Parent` filter.
 
 ```powershell
-$baseUrl   = 'https://devops.ado.rawlingslou.prod/TFS2012'
-$project   = 'Rawlings'
+$baseUrl   = 'REPLACE_WITH_ADO_BASE_URL'   # e.g. https://devops.yourorg.prod/TFS
+$project   = 'REPLACE_WITH_PROJECT_NAME'
 $wiqlUrl   = "$baseUrl/$project/_apis/wit/wiql?api-version=2.0"
 
 $wiql = @"
@@ -46,7 +48,7 @@ $featureUrl = "$baseUrl/$project/_apis/wit/workitems/$featureId`?`$expand=relati
 $feature    = Invoke-RestMethod -Uri $featureUrl -UseDefaultCredentials
 $childLinks = $feature.relations | Where-Object { $_.rel -eq 'System.LinkTypes.Hierarchy-Forward' }
 $ids        = $childLinks | ForEach-Object { [int]($_.url -split '/')[-1] }
-# After batch fetch below, filter to WorkItemType = 'User Story' and AreaPath under Ground Breakers
+# After batch fetch below, filter to WorkItemType = 'User Story'
 ```
 
 Also use the relations fallback to get the Feature title for the output file name:

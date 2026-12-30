@@ -40,7 +40,7 @@ Before running any steps, understand where each field value comes from:
 | MineAlias | Same — read from existing file if found, otherwise derive as `MINE` + Database. |
 | ETLAlias | Same — read from existing file if found, otherwise derive as `ETL` + Database. |
 
-**Note:** Alias prefix casing varies by client. Always prefer reading from an existing `H:\RDP Implementation_{ClientName}*.xlsx` file over using the defaults above.
+**Note:** Alias prefix casing varies by client. Always prefer reading from an existing `RDP Implementation_{ClientName}*.xlsx` file in the configured implementation files root folder over using the defaults above.
 
 ### Tab 3: 2-Feed
 | Field | Source |
@@ -55,13 +55,13 @@ Before running any steps, understand where each field value comes from:
 
 ---
 
-## Step 1: Ask for Client Name and Feature IDs
+## Step 1: Ask for Client Name, Feature IDs, and ADO Connection Info
 
 Send the user exactly this message:
 
-> What is the client name for this implementation, and do you have the ADO Feature IDs to search? (If you provide Feature IDs I'll scan all of them directly; otherwise I'll search by client name.)
+> What is the client name for this implementation, and do you have the ADO Feature IDs to search? Also please provide your ADO base URL (e.g., `https://devops.yourorg.prod/TFS`), your project name, and the full path to your Subro App Dev template Excel file and your implementation files drive/folder.
 
-Do not proceed until the user replies. Store the client name and feature IDs.
+Do not proceed until the user replies. Store the client name, feature IDs, `$baseUrl`, `$project`, `$templatePath`, and `$implFilesRoot` (the drive/folder where existing implementation files are stored, e.g., `H:\`).
 
 ---
 
@@ -72,7 +72,7 @@ Do not proceed until the user replies. Store the client name and feature IDs.
 Fetch all features and expand their relations to get child IDs. Replace `REPLACE_IDS` with the comma-separated list of feature IDs.
 
 ```powershell
-$baseUrl = 'https://devops.ado.rawlingslou.prod/TFS2012'
+$baseUrl = 'REPLACE_WITH_ADO_BASE_URL'   # e.g. https://devops.yourorg.prod/TFS
 $ids     = 'REPLACE_IDS'
 
 $features = (Invoke-RestMethod -Uri "$baseUrl/_apis/wit/workitems?ids=$ids&`$expand=relations&api-version=5.0" -UseDefaultCredentials).value
@@ -91,8 +91,8 @@ Write-Host ("ALL_CHILD_IDS={0}" -f ($allChildIds -join ','))
 ### Step 2b: If no feature IDs were provided — search by client name
 
 ```powershell
-$baseUrl    = 'https://devops.ado.rawlingslou.prod/TFS2012'
-$project    = 'Rawlings'
+$baseUrl    = 'REPLACE_WITH_ADO_BASE_URL'   # e.g. https://devops.yourorg.prod/TFS
+$project    = 'REPLACE_WITH_PROJECT_NAME'
 $clientName = 'REPLACE_CLIENT_NAME'
 
 $wiql = @{
@@ -132,7 +132,7 @@ Use the child IDs collected in Step 2. Fetch in batches of 50 if there are more 
 - "Database Creation" / "Set up Client Settings" — likely has database name
 
 ```powershell
-$baseUrl = 'https://devops.ado.rawlingslou.prod/TFS2012'
+$baseUrl = 'REPLACE_WITH_ADO_BASE_URL'   # e.g. https://devops.yourorg.prod/TFS
 $ids = 'REPLACE_ALL_CHILD_IDS'
 
 # Fetch in batches of 50
@@ -158,7 +158,7 @@ For each story identified in Step 3, fetch its full description, any child tasks
 Replace `REPLACE_STORY_IDS` with the comma-separated IDs of the identified stories.
 
 ```powershell
-$baseUrl   = 'https://devops.ado.rawlingslou.prod/TFS2012'
+$baseUrl   = 'REPLACE_WITH_ADO_BASE_URL'   # e.g. https://devops.yourorg.prod/TFS
 $storyIds  = @(REPLACE_STORY_IDS)   # e.g. @(853984, 822714, 845002)
 
 function Strip-Html {
@@ -351,7 +351,7 @@ $isNewClientFeed = 'TRUE'
 $feedAlias    = $feedCode   # same as Feed Code
 
 # Search H:\ for an existing implementation file to get correct alias casing
-$existingFile = Get-ChildItem -Path 'H:\' -Filter "RDP Implementation_*$clientName*.xlsx" -ErrorAction SilentlyContinue | Select-Object -First 1
+$existingFile = Get-ChildItem -Path 'REPLACE_IMPL_FILES_ROOT' -Filter "RDP Implementation_*$clientName*.xlsx" -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($existingFile -and $database) {
     $xlookup = New-Object -ComObject Excel.Application
     $xlookup.Visible = $false; $xlookup.DisplayAlerts = $false
@@ -388,7 +388,7 @@ $twoFeedRows = [System.Collections.Generic.List[string[]]]@()
 $twoFeedRows.Add([string[]]@('REPLACE_AUDIT_1', 'REPLACE_SUBRO_1', 'REPLACE_LEGAL_1', 'REPLACE_PHARM_1', 'REPLACE_COMMENT_1'))
 # Add more rows: $twoFeedRows.Add([string[]]@('AUDIT_2', 'SUBRO_2', 'LEGAL_2', 'PHARM_2', 'COMMENT_2'))
 
-$templatePath = 'H:\RDP Implementation Subro App Dev Spreadsheet.xlsx'
+$templatePath = 'REPLACE_WITH_TEMPLATE_PATH'   # full path to your Subro App Dev template Excel file
 $excel = New-Object -ComObject Excel.Application
 $excel.Visible       = $false
 $excel.DisplayAlerts = $false

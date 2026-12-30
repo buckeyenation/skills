@@ -177,8 +177,8 @@ def sanitize(text):
 area_path = 'REPLACE_AREA_PATH'
 client    = 'REPLACE_CLIENT'
 division  = 'REPLACE_DIVISION'
-base_url  = 'https://devops.ado.rawlingslou.prod/TFS2012'
-project   = 'Rawlings'
+base_url  = 'REPLACE_WITH_ADO_BASE_URL'   # e.g. https://devops.yourorg.prod/TFS
+project   = 'REPLACE_WITH_PROJECT_NAME'
 
 # Build features list with stories
 features_data = []
