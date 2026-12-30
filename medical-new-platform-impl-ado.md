@@ -31,14 +31,16 @@ All features use this title format: `RDP - {Client} {Division} - New Platform Im
 
 ## Step 1: Collect Parameters
 
-Ask the user for all four values in a single message before proceeding:
+Ask the user for all six values in a single message before proceeding:
 
 1. **Data source** — file path to the downloaded source file (e.g., a Notion HTML export in Downloads, an Excel file, etc.)
-2. **Area path** — the ADO area path (e.g., `Rawlings\Ground Breakers`)
-3. **Client name** — replaces `{Client}` in Feature titles (e.g., `Cigna`)
-4. **Division** — replaces `{Division}` in Feature titles (e.g., `Payment Integrity`)
+2. **ADO base URL** — e.g., `https://devops.yourorg.prod/TFS` or `https://dev.azure.com/yourorg`
+3. **Project name** — the ADO project name (e.g., `MyProject`)
+4. **Area path** — the ADO area path (e.g., `YourOrg\YourTeam`)
+5. **Client name** — replaces `{Client}` in Feature titles (e.g., `Cigna`)
+6. **Division** — replaces `{Division}` in Feature titles (e.g., `Payment Integrity`)
 
-Do not proceed until all four values are provided.
+Do not proceed until all six values are provided.
 
 ---
 
