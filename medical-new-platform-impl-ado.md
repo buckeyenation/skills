@@ -257,6 +257,6 @@ Tell the user:
 
 ## Error Handling
 
-**Auth error (401/403):** Must run from Windows machine with Tailscale on, Cisco VPN off.
+**Auth error (401/403):** Must run from a Windows machine connected to your corporate network or VPN. Windows NTLM auth requires domain connectivity.
 **Work item type not found:** Query available types: `(Invoke-RestMethod -Uri ($baseUrl+'/'+$project+'/_apis/wit/workitemtypes?api-version=5.0') -UseDefaultCredentials).value.name`
 **HTML file not found:** Confirm the Notion export was fully downloaded and unzipped. The HTML file may be inside a nested zip.
